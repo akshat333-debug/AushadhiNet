@@ -24,13 +24,17 @@ The code is complete in this repo at the commit that adds this file; nothing nee
 All demo data is reproducible: Firestore state is reseeded from the sealed synthetic ledger
 (`python -m backend.runtime seed`), and BigQuery history was only a copy of it.
 
-Not GCP, still yours to stop if you like: the Render frontend (`aushadhinet-frontend.onrender.com`, free
-tier, now points at a deleted API) and the Twilio trial account (rotate or close it; its token was
-exposed during setup).
+Outside GCP: the Render blueprint and `aushadhinet-frontend` service were deleted on 2026-12-04 (the old
+suspended Render `aushadhinet-backend` is left, at no cost). Billing was unlinked from the project. The
+Twilio trial account is still open: rotate or close it, since its token was exposed during setup.
 
 ## How to start it again
 
-Needs: `gcloud` signed in as the project owner, Terraform, and billing still linked to the project.
+Needs: `gcloud` signed in as the project owner and Terraform. Billing was unlinked on 2026-12-04;
+link it again first:
+```bash
+gcloud billing projects link aushadhinet --billing-account 015608-C9EB4A-B5CB80
+```
 
 1. **Infrastructure** (Firestore, BigQuery, Pub/Sub, Artifact Registry, secrets, KMS, service accounts):
    ```bash

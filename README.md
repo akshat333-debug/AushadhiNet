@@ -2,6 +2,8 @@
 
 [![Live on Cloud Run](https://img.shields.io/badge/live-Google%20Cloud%20Run-4285F4)](https://aushadhinet-frontend-449585498230.asia-south1.run.app) [![Track 3](https://img.shields.io/badge/Code%20for%20Communities-Track%203%20finalist-0F766E)](HACKATHON.md) [![Tests](https://img.shields.io/badge/tests-442%20passing-2E7D32)](#testing) [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
+> **Status (Dec 2026):** the hackathon is over and the Google Cloud deployment has been shut down to stop billing, so the live links below no longer respond. The demo video and the code are complete; [docs/SHUTDOWN.md](docs/SHUTDOWN.md) explains how to start it again, and it runs locally with no cloud account (see Quickstart).
+
 ### No clinic should run out of ORS while the one next door has a shelf full.
 
 **AushadhiNet turns WhatsApp messages from nurses into a live, district-wide picture of medicines, beds

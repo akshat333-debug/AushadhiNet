@@ -55,16 +55,23 @@ def test_approved_moves_are_planned_around_not_reported():
         # Approval is a commitment, not an observation: the reported numbers do not move.
         assert after["beds"]["full"] == cap["beds"]["full"] and after["beds"]["full_count"] == cap["beds"]["full_count"]
         assert after["beds"]["occupied"] == cap["beds"]["occupied"] and after["staff"]["present"] == cap["staff"]["present"]
-        assert not [r for r in after["beds"]["referrals"] if r["from_id"] == referral["from_id"] and not r["order_id"]
-                    and r["patients"] >= referral["patients"]]  # the same patients are not suggested again
+        # The same patients are not suggested again (the source's other overflow may still go elsewhere).
+        assert _open_from(after, referral["from_id"]) <= _open_from(cap, referral["from_id"]) - referral["patients"]
         open_to_same_place = [d for d in after["staff"]["deputations"]
                               if d["to_id"] == dep["to_id"] and d["role"] == dep["role"] and not d["order_id"]]
         assert not open_to_same_place  # the gap is covered
 
 
-def _no_new_suggestion(client, referral):
-    after = client.get("/officer/capacity/mh/nashik", headers=OFFICER).json()["beds"]["referrals"]
-    return not [r for r in after if r["from_id"] == referral["from_id"] and not r["order_id"] and r["patients"] >= referral["patients"]]
+def _open_from(cap, facility_id):
+    """Patients still suggested (not yet ordered) out of one facility."""
+    return sum(r["patients"] for r in cap["beds"]["referrals"] if r["from_id"] == facility_id and not r["order_id"])
+
+
+def _no_new_suggestion(client, cap, referral):
+    """A full source's overflow can be split across several destinations, so approving one
+    referral leaves the others open; only the approved patients must drop out."""
+    after = client.get("/officer/capacity/mh/nashik", headers=OFFICER).json()
+    return _open_from(after, referral["from_id"]) <= _open_from(cap, referral["from_id"]) - referral["patients"]
 
 
 def test_a_referral_stays_reserved_through_an_unchanged_census_and_dispatch():
@@ -74,15 +81,16 @@ def test_a_referral_stays_reserved_through_an_unchanged_census_and_dispatch():
     from backend.capacity import district_capacity
     from backend.api.officer import mark_dispatched
     with TestClient(create_app()) as client:
-        referral = client.get("/officer/capacity/mh/nashik", headers=OFFICER).json()["beds"]["referrals"][0]
+        cap = client.get("/officer/capacity/mh/nashik", headers=OFFICER).json()
+        referral = cap["beds"]["referrals"][0]
         beds = district_capacity("mh/nashik", referral["from_id"])["facility"]["beds"]
         order = client.post("/officer/capacity/approve", json={"kind": "referral", "from_id": referral["from_id"], "to_id": referral["to_id"]},
                             headers=OFFICER).json()
         client.post("/simulator/message", json={"from_phone": phone_for_facility(referral["from_id"]), "message_id": uuid.uuid4().hex,
                                                 "body": f"BEDS {beds['occupied']}/{beds['total']}"})  # nobody has left yet
-        assert _no_new_suggestion(client, referral)
+        assert _no_new_suggestion(client, cap, referral)
         mark_dispatched(factory.get("store_live").get("orders", order["order_id"]))
-        assert _no_new_suggestion(client, referral)
+        assert _no_new_suggestion(client, cap, referral)
 
 
 def test_two_simultaneous_approvals_of_one_suggestion_make_one_order(monkeypatch):
@@ -112,10 +120,11 @@ def test_two_simultaneous_approvals_of_one_suggestion_make_one_order(monkeypatch
 def test_a_referral_approved_before_midnight_stays_reserved():
     from datetime import timedelta
     with TestClient(create_app()) as client:
-        referral = client.get("/officer/capacity/mh/nashik", headers=OFFICER).json()["beds"]["referrals"][0]
+        cap = client.get("/officer/capacity/mh/nashik", headers=OFFICER).json()
+        referral = cap["beds"]["referrals"][0]
         order = client.post("/officer/capacity/approve", json={"kind": "referral", "from_id": referral["from_id"], "to_id": referral["to_id"]},
                             headers=OFFICER).json()
         live = factory.get("store_live")
         stored = live.get("orders", order["order_id"])
         live.put("orders", stored.order_id, stored.model_copy(update={"approved_at": stored.approved_at - timedelta(days=1)}))  # still on the road
-        assert _no_new_suggestion(client, referral)
+        assert _no_new_suggestion(client, cap, referral)
